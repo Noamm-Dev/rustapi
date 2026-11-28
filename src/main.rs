@@ -1,27 +1,36 @@
-/*
- * Copyright 2025 uuhnaut69
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *    http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-use dotenvy::dotenv;
-use rustapi::infrastructure::observability::init_observability;
-use rustapi::infrastructure::server::initialize_server;
+mod routes;
+
+use axum::routing::get;
+use axum::Router;
+use std::env;
+use std::time::Duration;
+use tokio::net::TcpListener;
+use tower_http::compression::CompressionLayer;
+use tower_http::timeout::TimeoutLayer;
+use tower_http::trace::TraceLayer;
+use tracing_subscriber::EnvFilter;
+
+use crate::routes::health::health_check;
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
-    init_observability();
-    initialize_server().await;
+async fn main() {
+    dotenvy::dotenv().ok();
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .init();
 
-    Ok(())
+    let app = Router::new()
+        .layer(CompressionLayer::new())
+        .layer(TimeoutLayer::new(Duration::from_secs(10)))
+        .layer(TraceLayer::new_for_http())
+        .route("/", get(|| async { "Hello World!" }))
+        .route("/health", get(health_check))
+        ;
+
+    let port = env::var("PORT").unwrap_or_else(|_| "3000".to_string());
+    let address = format!("0.0.0.0:{port}");
+    let listener = TcpListener::bind(&address).await.expect("Failed to bind address");
+
+    tracing::info!("Server listening on {address}");
+    axum::serve(listener, app).await.expect("Server error");
 }

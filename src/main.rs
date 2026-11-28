@@ -1,5 +1,6 @@
 mod routes;
 
+use axum::http::StatusCode;
 use axum::routing::get;
 use axum::Router;
 use std::env;
@@ -21,7 +22,7 @@ async fn main() {
 
     let app = Router::new()
         .layer(CompressionLayer::new())
-        .layer(TimeoutLayer::new(Duration::from_secs(10)))
+        .layer(TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, Duration::from_secs(10)))
         .layer(TraceLayer::new_for_http())
         .route("/", get(|| async { "Hello World!" }))
         .route("/health", get(health_check))

@@ -24,7 +24,7 @@ async fn main() {
         .layer(CompressionLayer::new())
         .layer(TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, Duration::from_secs(10)))
         .layer(TraceLayer::new_for_http())
-        .route("/", get(|| async { "Hello World!" }))
+        .route("/", get("Hello World!"))
         .route("/health", get(health_check))
         ;
 
